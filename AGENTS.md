@@ -20,6 +20,7 @@ export PATH="$JAVA_HOME/bin:$HOME/development/flutter/bin:$ANDROID_HOME/cmdline-
 - `flutter analyze`
 - `flutter test`
 - `flutter test test/widget_test.dart` (un solo archivo)
+- Tests de features en `test/features/<feature>/`
 - `flutter build apk --debug` (verificado; genera `build/app/outputs/flutter-apk/app-debug.apk`)
 - `flutter build apk --release` (firma con la debug key; configurar signing antes de distribuir)
 - Codegen de Drift: `dart run build_runner build --delete-conflicting-outputs`
@@ -32,10 +33,23 @@ export PATH="$JAVA_HOME/bin:$HOME/development/flutter/bin:$ANDROID_HOME/cmdline-
 - `workmanager_android` todavía aplica KGP y emite un warning; hoy no bloquea el build.
 - API key de YouTube: `--dart-define=YOUTUBE_API_KEY=...`. Nunca commitearla.
 
+## Estado de implementación
+- Parte 1 (proyecto y toolchain): completa.
+- Parte 2 (UI y navegación con datos mock): completa. Sin Drift, API de YouTube ni descargas reales todavía.
+- Datos mock centralizados en `lib/data/mock/mock_data.dart`; estado en providers de Riverpod.
+
 ## Estructura
-- `lib/core/`: constantes, errores, tema y utilidades.
-- `lib/data/`: base de datos Drift, modelos y repositorios.
+- `lib/core/`: constantes, errores, tema (`theme/app_theme.dart`), utilidades y widgets compartidos.
+- `lib/core/domain/`: entidades transversales (`Track`).
+- `lib/data/`: base de datos Drift, modelos, repositorios y `mock/` para datos de la Parte 2.
 - `lib/features/<feature>/{data,domain,presentation}/` para `playlists`, `library`, `sync`, `downloads`, `history` y `settings`.
+- `lib/features/shell/presentation/home_shell.dart`: `NavigationBar` + `IndexedStack` con las cuatro tabs.
+
+## Navegación y tema
+- Tabs: Playlists, Biblioteca, Sincronizar y Descargas. Historial y Ajustes se abren desde el AppBar.
+- Tema minimalista: fondo `#F7F7F5`, superficies blancas, acento teal `#0F766E`, elevación 0 y bordes de 1 px.
+- `ThemeMode.system` por defecto; el modo se cambia desde Ajustes (`themeModeProvider`).
+- UI en español, sin excepciones.
 
 ## Restricciones
 - Sin backend, nube, Firebase, Supabase, cuentas de usuario ni servicios de pago/recurrentes.

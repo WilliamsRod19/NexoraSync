@@ -46,3 +46,13 @@ app.*.map.json
 
 # Widget Preview related
 .widget_preview/
+
+# Secretos y configuración local
+.env
+.env.*
+*.env
+env.json
+*.jks
+*.keystore
+key.properties
+*.pem

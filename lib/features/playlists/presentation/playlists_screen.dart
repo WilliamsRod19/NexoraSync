@@ -1,0 +1,75 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../../../core/widgets/confirm_dialog.dart';
+import '../../../../core/widgets/empty_state.dart';
+import 'playlist_detail_screen.dart';
+import 'providers/playlists_provider.dart';
+import 'widgets/playlist_card.dart';
+
+class PlaylistsScreen extends ConsumerWidget {
+  const PlaylistsScreen({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final playlists = ref.watch(playlistsProvider);
+    final theme = Theme.of(context);
+
+    if (playlists.isEmpty) {
+      return const EmptyState(
+        icon: Icons.queue_music_outlined,
+        title: 'Sin playlists vinculadas',
+        message:
+            'Agregá una playlist de YouTube o Spotify con el botón de abajo.',
+      );
+    }
+
+    final totalTracks = playlists.fold<int>(
+      0,
+      (sum, playlist) => sum + playlist.trackCount,
+    );
+
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
+      children: [
+        Text(
+          '$totalTracks canciones en ${playlists.length} playlists',
+          style: theme.textTheme.bodySmall?.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
+        ),
+        const SizedBox(height: 16),
+        for (final playlist in playlists) ...[
+          PlaylistCard(
+            playlist: playlist,
+            onTap: () {
+              Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => PlaylistDetailScreen(playlistId: playlist.id),
+                ),
+              );
+            },
+            onRefresh: () {
+              ref.read(playlistsProvider.notifier).markSynced(playlist.id);
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(content: Text('Playlist actualizada')),
+              );
+            },
+            onDelete: () async {
+              final confirmed = await showConfirmDialog(
+                context,
+                title: 'Eliminar playlist',
+                message: '¿Querés desvincular "${playlist.name}"?',
+                confirmLabel: 'Eliminar',
+              );
+              if (confirmed) {
+                ref.read(playlistsProvider.notifier).remove(playlist.id);
+              }
+            },
+          ),
+          const SizedBox(height: 12),
+        ],
+      ],
+    );
+  }
+}
