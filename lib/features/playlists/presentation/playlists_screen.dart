@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/widgets/confirm_dialog.dart';
 import '../../../../core/widgets/empty_state.dart';
+import '../domain/playlist.dart';
 import 'playlist_detail_screen.dart';
 import 'providers/playlists_provider.dart';
 import 'widgets/playlist_card.dart';
@@ -13,6 +14,26 @@ class PlaylistsScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final playlists = ref.watch(playlistsProvider);
+
+    return playlists.when(
+      data: (items) => _PlaylistsBody(playlists: items),
+      loading: () => const Center(child: CircularProgressIndicator()),
+      error: (error, _) => EmptyState(
+        icon: Icons.error_outline,
+        title: 'No se pudieron cargar las playlists',
+        message: '$error',
+      ),
+    );
+  }
+}
+
+class _PlaylistsBody extends ConsumerWidget {
+  const _PlaylistsBody({required this.playlists});
+
+  final List<Playlist> playlists;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
 
     if (playlists.isEmpty) {
@@ -63,7 +84,7 @@ class PlaylistsScreen extends ConsumerWidget {
                 confirmLabel: 'Eliminar',
               );
               if (confirmed) {
-                ref.read(playlistsProvider.notifier).remove(playlist.id);
+                await ref.read(playlistsProvider.notifier).remove(playlist.id);
               }
             },
           ),

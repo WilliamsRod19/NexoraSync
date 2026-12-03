@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/domain/track.dart';
 import '../../../../core/widgets/empty_state.dart';
 import '../../../../core/widgets/track_tile.dart';
 import 'providers/library_provider.dart';
@@ -24,8 +25,21 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     final library = ref.watch(libraryProvider);
+
+    return library.when(
+      data: (tracks) => _buildLibrary(context, tracks),
+      loading: () => const Center(child: CircularProgressIndicator()),
+      error: (error, _) => EmptyState(
+        icon: Icons.error_outline,
+        title: 'No se pudo cargar la biblioteca',
+        message: '$error',
+      ),
+    );
+  }
+
+  Widget _buildLibrary(BuildContext context, List<Track> library) {
+    final theme = Theme.of(context);
     final normalizedQuery = _query.trim().toLowerCase();
     final filtered = normalizedQuery.isEmpty
         ? library

@@ -1,11 +1,21 @@
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nexorasync/app.dart';
+import 'package:nexorasync/data/database/app_database.dart';
+
+import 'helpers/test_app.dart';
 
 void main() {
+  late AppDatabase database;
+
+  setUp(() async {
+    database = await createTestDatabase();
+  });
+
+  tearDown(() async {
+    await database.close();
+  });
+
   testWidgets('muestra las cuatro tabs principales', (tester) async {
-    await tester.pumpWidget(const ProviderScope(child: NexoraSyncApp()));
-    await tester.pumpAndSettle();
+    await pumpTestApp(tester, database);
 
     expect(find.text('Playlists'), findsWidgets);
     expect(find.text('Biblioteca'), findsOneWidget);
@@ -14,8 +24,7 @@ void main() {
   });
 
   testWidgets('navega a la biblioteca', (tester) async {
-    await tester.pumpWidget(const ProviderScope(child: NexoraSyncApp()));
-    await tester.pumpAndSettle();
+    await pumpTestApp(tester, database);
 
     await tester.tap(find.text('Biblioteca'));
     await tester.pumpAndSettle();

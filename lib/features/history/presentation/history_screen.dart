@@ -12,16 +12,35 @@ class HistoryScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final entries = ref.watch(historyProvider);
+    final history = ref.watch(historyProvider);
 
-    if (entries.isEmpty) {
-      return Scaffold(
-        appBar: AppBar(title: const Text('Historial')),
-        body: const EmptyState(
-          icon: Icons.history,
-          title: 'Sin actividad',
-          message: 'Las verificaciones y descargas aparecerán acá.',
+    return Scaffold(
+      appBar: AppBar(title: const Text('Historial')),
+      body: history.when(
+        data: (entries) => _HistoryBody(entries: entries),
+        loading: () => const Center(child: CircularProgressIndicator()),
+        error: (error, _) => EmptyState(
+          icon: Icons.error_outline,
+          title: 'No se pudo cargar el historial',
+          message: '$error',
         ),
+      ),
+    );
+  }
+}
+
+class _HistoryBody extends StatelessWidget {
+  const _HistoryBody({required this.entries});
+
+  final List<HistoryEntry> entries;
+
+  @override
+  Widget build(BuildContext context) {
+    if (entries.isEmpty) {
+      return const EmptyState(
+        icon: Icons.history,
+        title: 'Sin actividad',
+        message: 'Las verificaciones y descargas aparecerán acá.',
       );
     }
 
@@ -32,18 +51,15 @@ class HistoryScreen extends ConsumerWidget {
           .add(entry);
     }
 
-    return Scaffold(
-      appBar: AppBar(title: const Text('Historial')),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-        children: [
-          for (final group in grouped.entries) ...[
-            SectionHeader(title: group.key),
-            for (final entry in group.value) _HistoryTile(entry: entry),
-            const SizedBox(height: 16),
-          ],
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+      children: [
+        for (final group in grouped.entries) ...[
+          SectionHeader(title: group.key),
+          for (final entry in group.value) _HistoryTile(entry: entry),
+          const SizedBox(height: 16),
         ],
-      ),
+      ],
     );
   }
 }

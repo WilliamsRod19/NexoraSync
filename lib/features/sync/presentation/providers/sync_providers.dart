@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/domain/track.dart';
@@ -19,7 +21,7 @@ final syncResultProvider = NotifierProvider<SyncResultNotifier, SyncResult?>(
 class SyncSelectionNotifier extends Notifier<Set<String>> {
   @override
   Set<String> build() {
-    final playlists = ref.watch(playlistsProvider);
+    final playlists = ref.watch(playlistsProvider).value ?? [];
     return playlists.map((playlist) => playlist.id).toSet();
   }
 
@@ -41,12 +43,12 @@ class SyncResultNotifier extends Notifier<SyncResult?> {
 
   void verify() {
     final selectedIds = ref.read(syncSelectionProvider);
-    final playlists = ref
-        .read(playlistsProvider)
+    final playlists = (ref.read(playlistsProvider).value ?? [])
         .where((playlist) => selectedIds.contains(playlist.id))
         .toList();
     final libraryKeys = {
-      for (final track in ref.read(libraryProvider)) _keyOf(track),
+      for (final track in ref.read(libraryProvider).value ?? <Track>[])
+        _keyOf(track),
     };
 
     final existing = <Track>[];
@@ -73,21 +75,23 @@ class SyncResultNotifier extends Notifier<SyncResult?> {
       missing: missing,
     );
 
-    ref
-        .read(historyProvider.notifier)
-        .add(
-          HistoryEntry(
-            id: 'h-${checkedAt.microsecondsSinceEpoch}',
-            type: HistoryType.verification,
-            title: 'Verificación completada',
-            subtitle:
-                '${playlists.length} playlists · ${missing.length} canciones faltantes',
-            timestamp: checkedAt,
-            status: missing.isEmpty
-                ? HistoryStatus.success
-                : HistoryStatus.partial,
+    unawaited(
+      ref
+          .read(historyProvider.notifier)
+          .add(
+            HistoryEntry(
+              id: 'h-${checkedAt.microsecondsSinceEpoch}',
+              type: HistoryType.verification,
+              title: 'Verificación completada',
+              subtitle:
+                  '${playlists.length} playlists · ${missing.length} canciones faltantes',
+              timestamp: checkedAt,
+              status: missing.isEmpty
+                  ? HistoryStatus.success
+                  : HistoryStatus.partial,
+            ),
           ),
-        );
+    );
   }
 
   static String _keyOf(Track track) =>

@@ -11,7 +11,7 @@ class SettingsScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final themeMode = ref.watch(themeModeProvider);
-    final library = ref.watch(libraryProvider);
+    final libraryCount = ref.watch(libraryProvider).value?.length ?? 0;
 
     return Scaffold(
       appBar: AppBar(title: const Text('Ajustes')),
@@ -56,7 +56,7 @@ class SettingsScreen extends ConsumerWidget {
                 ListTile(
                   leading: const Icon(Icons.library_music_outlined),
                   title: const Text('Canciones locales'),
-                  trailing: Text('${library.length}'),
+                  trailing: Text('$libraryCount'),
                 ),
                 const Divider(),
                 const ListTile(

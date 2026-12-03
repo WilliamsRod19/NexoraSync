@@ -38,7 +38,7 @@ class _AddPlaylistSheetState extends ConsumerState<AddPlaylistSheet> {
     });
   }
 
-  void _submit() {
+  Future<void> _submit() async {
     final url = _controller.text.trim();
     if (!isValidPlaylistUrl(url)) {
       setState(() {
@@ -56,7 +56,8 @@ class _AddPlaylistSheetState extends ConsumerState<AddPlaylistSheet> {
       tracks: const [],
     );
 
-    ref.read(playlistsProvider.notifier).add(playlist);
+    await ref.read(playlistsProvider.notifier).add(playlist);
+    if (!mounted) return;
     final messenger = ScaffoldMessenger.of(context);
     Navigator.of(context).pop();
     messenger.showSnackBar(

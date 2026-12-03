@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/domain/track.dart';
@@ -29,18 +31,20 @@ class DownloadsNotifier extends Notifier<List<DownloadTask>> {
     ];
 
     state = [...state, ...newTasks];
-    ref
-        .read(historyProvider.notifier)
-        .add(
-          HistoryEntry(
-            id: 'h-${now.microsecondsSinceEpoch}',
-            type: HistoryType.download,
-            title: 'Descargas en cola',
-            subtitle: '${newTasks.length} canciones agregadas',
-            timestamp: now,
-            status: HistoryStatus.partial,
+    unawaited(
+      ref
+          .read(historyProvider.notifier)
+          .add(
+            HistoryEntry(
+              id: 'h-${now.microsecondsSinceEpoch}',
+              type: HistoryType.download,
+              title: 'Descargas en cola',
+              subtitle: '${newTasks.length} canciones agregadas',
+              timestamp: now,
+              status: HistoryStatus.partial,
+            ),
           ),
-        );
+    );
   }
 
   void togglePause(String id) {

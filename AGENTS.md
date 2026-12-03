@@ -23,7 +23,7 @@ export PATH="$JAVA_HOME/bin:$HOME/development/flutter/bin:$ANDROID_HOME/cmdline-
 - Tests de features en `test/features/<feature>/`
 - `flutter build apk --debug` (verificado; genera `build/app/outputs/flutter-apk/app-debug.apk`)
 - `flutter build apk --release` (firma con la debug key; configurar signing antes de distribuir)
-- Codegen de Drift: `dart run build_runner build --delete-conflicting-outputs`
+- Codegen de Drift: `dart run build_runner build` (en build_runner 2.17 la opción `--delete-conflicting-outputs` ya no existe y se ignora)
 
 ## Quirks verificados
 - La plantilla de Flutter 3.50 importa `package:material_ui/material_ui.dart`, **no** `package:flutter/material.dart`. Seguí esa convención.
@@ -35,21 +35,35 @@ export PATH="$JAVA_HOME/bin:$HOME/development/flutter/bin:$ANDROID_HOME/cmdline-
 
 ## Estado de implementación
 - Parte 1 (proyecto y toolchain): completa.
-- Parte 2 (UI y navegación con datos mock): completa. Sin Drift, API de YouTube ni descargas reales todavía.
-- Datos mock centralizados en `lib/data/mock/mock_data.dart`; estado en providers de Riverpod.
+- Parte 2 (UI y navegación): completa.
+- Parte 3 (base de datos local con Drift): completa. Playlists, catálogo de canciones, archivos locales e historial persisten en SQLite. Sin API de YouTube ni descargas reales todavía.
+- Los datos de demostración de `lib/data/mock/mock_data.dart` se siembran en la base solo en debug (`seedDemoDataIfEmpty`) cuando está vacía.
 
 ## Estructura
 - `lib/core/`: constantes, errores, tema (`theme/app_theme.dart`), utilidades y widgets compartidos.
 - `lib/core/domain/`: entidades transversales (`Track`).
-- `lib/data/`: base de datos Drift, modelos, repositorios y `mock/` para datos de la Parte 2.
+- `lib/data/database/`: esquema Drift (`app_database.dart` + `.g.dart`), `database_provider.dart`, `mappers.dart` y `seed/demo_seed.dart`.
+- `lib/data/mock/`: datos de demostración.
 - `lib/features/<feature>/{data,domain,presentation}/` para `playlists`, `library`, `sync`, `downloads`, `history` y `settings`.
 - `lib/features/shell/presentation/home_shell.dart`: `NavigationBar` + `IndexedStack` con las cuatro tabs.
+
+## Base de datos
+- Tablas: `playlists`, `tracks`, `playlist_tracks` (posición explícita), `local_files` y `sync_history_entries`.
+- `schemaVersion = 1`; `foreign_keys = ON` en `beforeOpen`. Al cambiar el esquema, subir la versión y agregar migración.
+- Archivo: `<applicationSupportDirectory>/nexorasync.sqlite` vía `NativeDatabase.createInBackground`.
+- `databaseProvider` lanza si no se sobrescribe: `main()` crea `AppDatabase` y lo inyecta con `overrideWithValue`; los tests hacen lo mismo con una DB en memoria.
+- En widget tests usar `createTestDatabase()` de `test/helpers/test_app.dart` (usa `DatabaseConnection(..., closeStreamsSynchronously: true)` para no dejar timers de Drift pendientes).
+- Los providers de playlists, biblioteca e historial son streams de Drift (`StreamNotifierProvider` / `StreamProvider`) y la UI maneja `AsyncValue` con `.when`.
 
 ## Navegación y tema
 - Tabs: Playlists, Biblioteca, Sincronizar y Descargas. Historial y Ajustes se abren desde el AppBar.
 - Tema minimalista: fondo `#F7F7F5`, superficies blancas, acento teal `#0F766E`, elevación 0 y bordes de 1 px.
 - `ThemeMode.system` por defecto; el modo se cambia desde Ajustes (`themeModeProvider`).
 - UI en español, sin excepciones.
+
+## Flujo de trabajo
+- **Nunca hacer `git push`.** Los commits se dejan en local; el usuario revisa el funcionamiento y pushea.
+- Se puede hacer `git add` y `git commit` cuando el trabajo está verificado.
 
 ## Restricciones
 - Sin backend, nube, Firebase, Supabase, cuentas de usuario ni servicios de pago/recurrentes.

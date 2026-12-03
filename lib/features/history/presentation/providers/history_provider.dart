@@ -1,17 +1,24 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../../data/mock/mock_data.dart';
+import '../../data/history_repository.dart';
 import '../../domain/history_entry.dart';
 
-final historyProvider = NotifierProvider<HistoryNotifier, List<HistoryEntry>>(
-  HistoryNotifier.new,
-);
+final historyProvider =
+    StreamNotifierProvider<HistoryNotifier, List<HistoryEntry>>(
+      HistoryNotifier.new,
+    );
 
-class HistoryNotifier extends Notifier<List<HistoryEntry>> {
+class HistoryNotifier extends StreamNotifier<List<HistoryEntry>> {
   @override
-  List<HistoryEntry> build() => buildMockHistory();
+  Stream<List<HistoryEntry>> build() {
+    return ref.watch(historyRepositoryProvider).watchAll();
+  }
 
-  void add(HistoryEntry entry) {
-    state = [entry, ...state];
+  Future<void> add(HistoryEntry entry) {
+    return ref.read(historyRepositoryProvider).add(entry);
+  }
+
+  Future<void> clear() {
+    return ref.read(historyRepositoryProvider).clear();
   }
 }

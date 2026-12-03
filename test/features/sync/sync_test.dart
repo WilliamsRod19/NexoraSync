@@ -1,14 +1,24 @@
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:nexorasync/app.dart';
+import 'package:nexorasync/data/database/app_database.dart';
+
+import '../../helpers/test_app.dart';
 
 void main() {
+  late AppDatabase database;
+
+  setUp(() async {
+    database = await createTestDatabase();
+  });
+
+  tearDown(() async {
+    await database.close();
+  });
+
   testWidgets('verifica y muestra el resumen de sincronización', (
     tester,
   ) async {
-    await tester.pumpWidget(const ProviderScope(child: NexoraSyncApp()));
-    await tester.pumpAndSettle();
+    await pumpTestApp(tester, database);
 
     await tester.tap(find.text('Sincronizar'));
     await tester.pumpAndSettle();

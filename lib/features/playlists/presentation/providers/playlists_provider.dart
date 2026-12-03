@@ -1,31 +1,28 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../../data/mock/mock_data.dart';
+import '../../data/playlist_repository.dart';
 import '../../domain/playlist.dart';
 
-final playlistsProvider = NotifierProvider<PlaylistsNotifier, List<Playlist>>(
-  PlaylistsNotifier.new,
-);
+final playlistsProvider =
+    StreamNotifierProvider<PlaylistsNotifier, List<Playlist>>(
+      PlaylistsNotifier.new,
+    );
 
-class PlaylistsNotifier extends Notifier<List<Playlist>> {
+class PlaylistsNotifier extends StreamNotifier<List<Playlist>> {
   @override
-  List<Playlist> build() => buildMockPlaylists();
-
-  void add(Playlist playlist) {
-    state = [...state, playlist];
+  Stream<List<Playlist>> build() {
+    return ref.watch(playlistRepositoryProvider).watchAll();
   }
 
-  void remove(String id) {
-    state = state.where((playlist) => playlist.id != id).toList();
+  Future<void> add(Playlist playlist) {
+    return ref.read(playlistRepositoryProvider).add(playlist);
   }
 
-  void markSynced(String id) {
-    state = [
-      for (final playlist in state)
-        if (playlist.id == id)
-          playlist.copyWith(lastSyncedAt: DateTime.now())
-        else
-          playlist,
-    ];
+  Future<void> remove(String id) {
+    return ref.read(playlistRepositoryProvider).remove(id);
+  }
+
+  Future<void> markSynced(String id) {
+    return ref.read(playlistRepositoryProvider).markSynced(id);
   }
 }

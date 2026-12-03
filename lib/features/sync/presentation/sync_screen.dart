@@ -7,6 +7,7 @@ import '../../../../core/widgets/empty_state.dart';
 import '../../../../core/widgets/section_header.dart';
 import '../../../../core/widgets/track_tile.dart';
 import '../../downloads/presentation/providers/downloads_provider.dart';
+import '../../playlists/domain/playlist.dart';
 import '../../playlists/presentation/providers/playlists_provider.dart';
 import 'providers/sync_providers.dart';
 
@@ -15,10 +16,38 @@ class SyncScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final theme = Theme.of(context);
     final playlists = ref.watch(playlistsProvider);
+
+    return playlists.when(
+      data: (items) => _SyncBody(playlists: items),
+      loading: () => const Center(child: CircularProgressIndicator()),
+      error: (error, _) => EmptyState(
+        icon: Icons.error_outline,
+        title: 'No se pudieron cargar las playlists',
+        message: '$error',
+      ),
+    );
+  }
+}
+
+class _SyncBody extends ConsumerWidget {
+  const _SyncBody({required this.playlists});
+
+  final List<Playlist> playlists;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
     final selected = ref.watch(syncSelectionProvider);
     final result = ref.watch(syncResultProvider);
+
+    if (playlists.isEmpty) {
+      return const EmptyState(
+        icon: Icons.queue_music_outlined,
+        title: 'Sin playlists para verificar',
+        message: 'Vinculá una playlist desde la pestaña Playlists.',
+      );
+    }
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),

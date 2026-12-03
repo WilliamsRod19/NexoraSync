@@ -16,21 +16,45 @@ class PlaylistDetailScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final matches = ref
-        .watch(playlistsProvider)
-        .where((playlist) => playlist.id == playlistId);
-    final playlist = matches.isEmpty ? null : matches.first;
+    final playlists = ref.watch(playlistsProvider);
 
-    if (playlist == null) {
-      return Scaffold(
+    return playlists.when(
+      data: (items) {
+        final index = items.indexWhere((item) => item.id == playlistId);
+        if (index == -1) {
+          return Scaffold(
+            appBar: AppBar(),
+            body: const EmptyState(
+              icon: Icons.error_outline,
+              title: 'Playlist no encontrada',
+            ),
+          );
+        }
+        return _PlaylistDetailBody(playlist: items[index]);
+      },
+      loading: () => Scaffold(
         appBar: AppBar(),
-        body: const EmptyState(
+        body: const Center(child: CircularProgressIndicator()),
+      ),
+      error: (error, _) => Scaffold(
+        appBar: AppBar(),
+        body: EmptyState(
           icon: Icons.error_outline,
-          title: 'Playlist no encontrada',
+          title: 'No se pudo cargar la playlist',
+          message: '$error',
         ),
-      );
-    }
+      ),
+    );
+  }
+}
 
+class _PlaylistDetailBody extends ConsumerWidget {
+  const _PlaylistDetailBody({required this.playlist});
+
+  final Playlist playlist;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
 
     return Scaffold(
@@ -58,7 +82,7 @@ class PlaylistDetailScreen extends ConsumerWidget {
                 confirmLabel: 'Eliminar',
               );
               if (!confirmed) return;
-              ref.read(playlistsProvider.notifier).remove(playlist.id);
+              await ref.read(playlistsProvider.notifier).remove(playlist.id);
               if (context.mounted) Navigator.of(context).pop();
             },
           ),
