@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/playlist_repository.dart';
 import '../../domain/playlist.dart';
+import 'playlist_import_providers.dart';
 
 final playlistsProvider =
     StreamNotifierProvider<PlaylistsNotifier, List<Playlist>>(
@@ -24,5 +25,9 @@ class PlaylistsNotifier extends StreamNotifier<List<Playlist>> {
 
   Future<void> markSynced(String id) {
     return ref.read(playlistRepositoryProvider).markSynced(id);
+  }
+
+  Future<Playlist> refresh(Playlist playlist) {
+    return ref.read(playlistImportServiceProvider).refresh(playlist);
   }
 }

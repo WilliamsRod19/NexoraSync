@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../core/widgets/confirm_dialog.dart';
 import '../../../../core/widgets/empty_state.dart';
 import '../domain/playlist.dart';
+import '../domain/playlist_import_exception.dart';
 import 'playlist_detail_screen.dart';
 import 'providers/playlists_provider.dart';
 import 'widgets/playlist_card.dart';
@@ -27,21 +28,56 @@ class PlaylistsScreen extends ConsumerWidget {
   }
 }
 
-class _PlaylistsBody extends ConsumerWidget {
+class _PlaylistsBody extends ConsumerStatefulWidget {
   const _PlaylistsBody({required this.playlists});
 
   final List<Playlist> playlists;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_PlaylistsBody> createState() => _PlaylistsBodyState();
+}
+
+class _PlaylistsBodyState extends ConsumerState<_PlaylistsBody> {
+  final _refreshing = <String>{};
+
+  Future<void> _refresh(Playlist playlist) async {
+    if (_refreshing.contains(playlist.id)) return;
+
+    setState(() => _refreshing.add(playlist.id));
+    final messenger = ScaffoldMessenger.of(context);
+
+    try {
+      final updated = await ref
+          .read(playlistsProvider.notifier)
+          .refresh(playlist);
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            '${updated.name}: ${updated.trackCount} canciones actualizadas',
+          ),
+        ),
+      );
+    } on PlaylistImportException catch (error) {
+      messenger.showSnackBar(SnackBar(content: Text(error.message)));
+    } catch (_) {
+      messenger.showSnackBar(
+        const SnackBar(content: Text('No se pudo actualizar la playlist.')),
+      );
+    } finally {
+      if (mounted) setState(() => _refreshing.remove(playlist.id));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final playlists = widget.playlists;
 
     if (playlists.isEmpty) {
       return const EmptyState(
         icon: Icons.queue_music_outlined,
         title: 'Sin playlists vinculadas',
-        message:
-            'Agregá una playlist de YouTube o Spotify con el botón de abajo.',
+        message: 'Agregá una playlist de YouTube con el botón de abajo.',
       );
     }
 
@@ -63,6 +99,7 @@ class _PlaylistsBody extends ConsumerWidget {
         for (final playlist in playlists) ...[
           PlaylistCard(
             playlist: playlist,
+            isRefreshing: _refreshing.contains(playlist.id),
             onTap: () {
               Navigator.of(context).push(
                 MaterialPageRoute(
@@ -70,12 +107,7 @@ class _PlaylistsBody extends ConsumerWidget {
                 ),
               );
             },
-            onRefresh: () {
-              ref.read(playlistsProvider.notifier).markSynced(playlist.id);
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('Playlist actualizada')),
-              );
-            },
+            onRefresh: () => _refresh(playlist),
             onDelete: () async {
               final confirmed = await showConfirmDialog(
                 context,

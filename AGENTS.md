@@ -22,6 +22,7 @@ export PATH="$JAVA_HOME/bin:$HOME/development/flutter/bin:$ANDROID_HOME/cmdline-
 - `flutter test test/widget_test.dart` (un solo archivo)
 - Tests de features en `test/features/<feature>/`
 - `flutter build apk --debug` (verificado; genera `build/app/outputs/flutter-apk/app-debug.apk`)
+- Importación real de YouTube: agregar `--dart-define=YOUTUBE_API_KEY=...` a `flutter run` o `flutter build apk`
 - `flutter build apk --release` (firma con la debug key; configurar signing antes de distribuir)
 - Codegen de Drift: `dart run build_runner build` (en build_runner 2.17 la opción `--delete-conflicting-outputs` ya no existe y se ignora)
 
@@ -36,15 +37,18 @@ export PATH="$JAVA_HOME/bin:$HOME/development/flutter/bin:$ANDROID_HOME/cmdline-
 ## Estado de implementación
 - Parte 1 (proyecto y toolchain): completa.
 - Parte 2 (UI y navegación): completa.
-- Parte 3 (base de datos local con Drift): completa. Playlists, catálogo de canciones, archivos locales e historial persisten en SQLite. Sin API de YouTube ni descargas reales todavía.
-- Los datos de demostración de `lib/data/mock/mock_data.dart` se siembran en la base solo en debug (`seedDemoDataIfEmpty`) cuando está vacía.
+- Parte 3 (base de datos local con Drift): completa. Playlists, catálogo de canciones, archivos locales e historial persisten en SQLite.
+- Parte 4 (gestión de playlists + YouTube): completa. Importación por URL con YouTube Data API v3, guardado de canciones y actualización de playlists. Spotify se detecta pero todavía no se importa. Sin descargas reales.
+- Los datos de demostración de `lib/data/mock/mock_data.dart` se siembran en la base solo en debug (`seedDemoDataIfEmpty`) cuando está vacía. Sus URLs son ficticias: actualizarlas contra YouTube devuelve "No se encontró la playlist".
 
 ## Estructura
 - `lib/core/`: constantes, errores, tema (`theme/app_theme.dart`), utilidades y widgets compartidos.
+- `lib/core/config/app_config.dart`: flags de compilación (`YOUTUBE_API_KEY`).
 - `lib/core/domain/`: entidades transversales (`Track`).
 - `lib/data/database/`: esquema Drift (`app_database.dart` + `.g.dart`), `database_provider.dart`, `mappers.dart` y `seed/demo_seed.dart`.
 - `lib/data/mock/`: datos de demostración.
 - `lib/features/<feature>/{data,domain,presentation}/` para `playlists`, `library`, `sync`, `downloads`, `history` y `settings`.
+- `lib/features/playlists/data/youtube/`: cliente de YouTube (`YouTubeApiClient`) y modelos de importación.
 - `lib/features/shell/presentation/home_shell.dart`: `NavigationBar` + `IndexedStack` con las cuatro tabs.
 
 ## Base de datos
@@ -54,6 +58,14 @@ export PATH="$JAVA_HOME/bin:$HOME/development/flutter/bin:$ANDROID_HOME/cmdline-
 - `databaseProvider` lanza si no se sobrescribe: `main()` crea `AppDatabase` y lo inyecta con `overrideWithValue`; los tests hacen lo mismo con una DB en memoria.
 - En widget tests usar `createTestDatabase()` de `test/helpers/test_app.dart` (usa `DatabaseConnection(..., closeStreamsSynchronously: true)` para no dejar timers de Drift pendientes).
 - Los providers de playlists, biblioteca e historial son streams de Drift (`StreamNotifierProvider` / `StreamProvider`) y la UI maneja `AsyncValue` con `.when`.
+
+## Integración con YouTube
+- `YouTubeApiClient` usa `playlists.list`, `playlistItems.list` (50 por página, tope de 40 páginas) y `videos.list` en lotes de 50 para las duraciones.
+- El ID sale del parámetro `?list=`; sirven `youtube.com`, `music.youtube.com`, `youtu.be` y URLs `watch`.
+- Artista = canal (`videoOwnerChannelTitle`, sin el sufijo "- Topic"); álbum = título de la playlist; se limpian etiquetas tipo "(Official Video)".
+- Errores de API key, cuota, red y playlist inexistente se traducen a mensajes en español (`PlaylistImportException`).
+- Spotify se detecta pero se rechaza con un mensaje: sin backend no se puede usar su API.
+- En tests, sobrescribir `youtubePlaylistSourceProvider` con un fake (ver `test/features/playlists/add_playlist_test.dart`).
 
 ## Navegación y tema
 - Tabs: Playlists, Biblioteca, Sincronizar y Descargas. Historial y Ajustes se abren desde el AppBar.

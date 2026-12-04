@@ -70,3 +70,16 @@ bool isValidPlaylistUrl(String rawUrl) {
   }
   return detectPlatform(rawUrl) != MusicPlatform.unknown;
 }
+
+/// Devuelve el ID de la playlist de YouTube (`?list=...`) o `null` si la URL
+/// no pertenece a YouTube o no incluye ese parámetro.
+String? extractYouTubePlaylistId(String rawUrl) {
+  if (detectPlatform(rawUrl) != MusicPlatform.youtube) return null;
+
+  final uri = Uri.tryParse(rawUrl.trim());
+  if (uri == null) return null;
+
+  final id = uri.queryParameters['list']?.trim();
+  if (id == null || id.isEmpty) return null;
+  return id;
+}

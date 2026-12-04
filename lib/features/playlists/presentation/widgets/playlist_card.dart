@@ -10,12 +10,14 @@ class PlaylistCard extends StatelessWidget {
     required this.onTap,
     required this.onRefresh,
     required this.onDelete,
+    this.isRefreshing = false,
   });
 
   final Playlist playlist;
   final VoidCallback onTap;
   final VoidCallback onRefresh;
   final VoidCallback onDelete;
+  final bool isRefreshing;
 
   @override
   Widget build(BuildContext context) {
@@ -69,20 +71,30 @@ class PlaylistCard extends StatelessWidget {
                   ],
                 ),
               ),
-              PopupMenuButton<String>(
-                icon: const Icon(Icons.more_horiz),
-                onSelected: (value) {
-                  if (value == 'refresh') {
-                    onRefresh();
-                  } else {
-                    onDelete();
-                  }
-                },
-                itemBuilder: (context) => const [
-                  PopupMenuItem(value: 'refresh', child: Text('Actualizar')),
-                  PopupMenuItem(value: 'delete', child: Text('Eliminar')),
-                ],
-              ),
+              if (isRefreshing)
+                const Padding(
+                  padding: EdgeInsets.all(12),
+                  child: SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  ),
+                )
+              else
+                PopupMenuButton<String>(
+                  icon: const Icon(Icons.more_horiz),
+                  onSelected: (value) {
+                    if (value == 'refresh') {
+                      onRefresh();
+                    } else {
+                      onDelete();
+                    }
+                  },
+                  itemBuilder: (context) => const [
+                    PopupMenuItem(value: 'refresh', child: Text('Actualizar')),
+                    PopupMenuItem(value: 'delete', child: Text('Eliminar')),
+                  ],
+                ),
             ],
           ),
         ),

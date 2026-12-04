@@ -7,6 +7,7 @@ import '../../../../core/widgets/empty_state.dart';
 import '../../../../core/widgets/section_header.dart';
 import '../../../../core/widgets/track_tile.dart';
 import '../domain/playlist.dart';
+import '../domain/playlist_import_exception.dart';
 import 'providers/playlists_provider.dart';
 
 class PlaylistDetailScreen extends ConsumerWidget {
@@ -48,29 +49,73 @@ class PlaylistDetailScreen extends ConsumerWidget {
   }
 }
 
-class _PlaylistDetailBody extends ConsumerWidget {
+class _PlaylistDetailBody extends ConsumerStatefulWidget {
   const _PlaylistDetailBody({required this.playlist});
 
   final Playlist playlist;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_PlaylistDetailBody> createState() =>
+      _PlaylistDetailBodyState();
+}
+
+class _PlaylistDetailBodyState extends ConsumerState<_PlaylistDetailBody> {
+  bool _refreshing = false;
+
+  Future<void> _refresh() async {
+    if (_refreshing) return;
+
+    setState(() => _refreshing = true);
+    final messenger = ScaffoldMessenger.of(context);
+
+    try {
+      final updated = await ref
+          .read(playlistsProvider.notifier)
+          .refresh(widget.playlist);
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            '${updated.name}: ${updated.trackCount} canciones actualizadas',
+          ),
+        ),
+      );
+    } on PlaylistImportException catch (error) {
+      messenger.showSnackBar(SnackBar(content: Text(error.message)));
+    } catch (_) {
+      messenger.showSnackBar(
+        const SnackBar(content: Text('No se pudo actualizar la playlist.')),
+      );
+    } finally {
+      if (mounted) setState(() => _refreshing = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final playlist = widget.playlist;
 
     return Scaffold(
       appBar: AppBar(
         title: Text(playlist.name),
         actions: [
-          IconButton(
-            icon: const Icon(Icons.refresh),
-            tooltip: 'Actualizar',
-            onPressed: () {
-              ref.read(playlistsProvider.notifier).markSynced(playlist.id);
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('Playlist actualizada')),
-              );
-            },
-          ),
+          if (_refreshing)
+            const Padding(
+              padding: EdgeInsets.symmetric(horizontal: 16),
+              child: Center(
+                child: SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                ),
+              ),
+            )
+          else
+            IconButton(
+              icon: const Icon(Icons.refresh),
+              tooltip: 'Actualizar',
+              onPressed: _refresh,
+            ),
           IconButton(
             icon: const Icon(Icons.delete_outline),
             tooltip: 'Eliminar',

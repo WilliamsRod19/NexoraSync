@@ -42,7 +42,7 @@ class PlaylistRepository {
     await _db.transaction(() async {
       await _db
           .into(_db.playlists)
-          .insert(
+          .insertOnConflictUpdate(
             PlaylistsCompanion.insert(
               id: playlist.id,
               name: playlist.name,
@@ -50,7 +50,6 @@ class PlaylistRepository {
               platform: playlist.platform.name,
               lastSyncedAt: Value(playlist.lastSyncedAt),
             ),
-            mode: InsertMode.insertOrReplace,
           );
       await _replaceTracks(playlist.id, playlist.tracks);
     });
