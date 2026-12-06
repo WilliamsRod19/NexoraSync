@@ -21,3 +21,20 @@ class LibraryScanException implements Exception {
   @override
   String toString() => message;
 }
+
+class LibraryFolderNotSelectedException extends LibraryScanException {
+  const LibraryFolderNotSelectedException()
+    : super(
+        'Elegí una carpeta para la biblioteca antes de escanear. Así '
+        'NexoraSync solo lee los audios de esa carpeta.',
+      );
+}
+
+class LibraryFolderException implements Exception {
+  const LibraryFolderException(this.message);
+
+  final String message;
+
+  @override
+  String toString() => message;
+}

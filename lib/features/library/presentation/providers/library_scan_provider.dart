@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/audio_file_source.dart';
 import '../../data/audio_permission.dart';
+import '../../data/library_folder_repository.dart';
 import '../../data/library_repository.dart';
 import '../../data/library_scanner.dart';
 import '../../domain/audio_scan.dart';
@@ -19,6 +20,7 @@ final libraryScannerProvider = Provider<LibraryScannerContract>((ref) {
   return LibraryScanner(
     source: ref.watch(audioFileSourceProvider),
     repository: ref.watch(libraryRepositoryProvider),
+    folderRepository: ref.watch(libraryFolderRepositoryProvider),
     permissionGate: ref.watch(audioPermissionGateProvider),
   );
 });
@@ -77,10 +79,7 @@ class LibraryScanNotifier extends Notifier<LibraryScanState> {
           .scan(
             onProgress: (processed, total) {
               if (state is LibraryScanRunning) {
-                state = LibraryScanRunning(
-                  processed: processed,
-                  total: total,
-                );
+                state = LibraryScanRunning(processed: processed, total: total);
               }
             },
           );

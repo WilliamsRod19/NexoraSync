@@ -77,8 +77,27 @@ class SyncHistoryEntries extends Table {
   Set<Column> get primaryKey => {id};
 }
 
+/// Preferencias persistentes de la app (por ejemplo, la carpeta de la
+/// biblioteca). Se guarda como clave/valor para poder sumar ajustes sin
+/// migrar el esquema en cada uno.
+@DataClassName('AppSettingRow')
+class AppSettings extends Table {
+  TextColumn get key => text()();
+  TextColumn get value => text()();
+
+  @override
+  Set<Column> get primaryKey => {key};
+}
+
 @DriftDatabase(
-  tables: [Playlists, Tracks, PlaylistTracks, LocalFiles, SyncHistoryEntries],
+  tables: [
+    Playlists,
+    Tracks,
+    PlaylistTracks,
+    LocalFiles,
+    SyncHistoryEntries,
+    AppSettings,
+  ],
 )
 class AppDatabase extends _$AppDatabase {
   AppDatabase() : super(_openConnection());
@@ -86,11 +105,16 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.forTesting(super.executor);
 
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
     onCreate: (migrator) => migrator.createAll(),
+    onUpgrade: (migrator, from, to) async {
+      if (from < 2) {
+        await migrator.createTable(appSettings);
+      }
+    },
     beforeOpen: (details) async {
       await customStatement('PRAGMA foreign_keys = ON');
     },

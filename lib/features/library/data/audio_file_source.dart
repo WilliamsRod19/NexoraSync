@@ -1,12 +1,13 @@
 import 'package:flutter/services.dart';
 
 import '../domain/audio_scan.dart';
+import '../domain/library_folder.dart';
 
 abstract interface class AudioFileSource {
-  Future<List<AudioFileCandidate>> listAudioFiles();
+  Future<List<AudioFileCandidate>> listAudioFiles(LibraryFolder folder);
 }
 
-/// Obtiene los audios indexados por Android mediante MediaStore. La consulta
+/// Obtiene los audios de la carpeta elegida mediante MediaStore. La consulta
 /// nativa está en `MainActivity.kt` y corre fuera del hilo principal.
 class MediaStoreAudioFileSource implements AudioFileSource {
   const MediaStoreAudioFileSource();
@@ -14,8 +15,12 @@ class MediaStoreAudioFileSource implements AudioFileSource {
   static const _channel = MethodChannel('nexorasync/audio_library');
 
   @override
-  Future<List<AudioFileCandidate>> listAudioFiles() async {
-    final raw = await _channel.invokeMethod<List<Object?>>('listAudioFiles');
+  Future<List<AudioFileCandidate>> listAudioFiles(LibraryFolder folder) async {
+    final raw = await _channel.invokeMethod<List<Object?>>('listAudioFiles', {
+      'volume': folder.volume,
+      'relativePath': folder.relativePath,
+      'absolutePath': folder.path,
+    });
     final candidates = <String, AudioFileCandidate>{};
 
     for (final item in raw ?? const <Object?>[]) {

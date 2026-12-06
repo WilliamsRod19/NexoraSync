@@ -3,10 +3,7 @@ import 'package:nexorasync/core/utils/track_matching.dart';
 
 void main() {
   test('normaliza acentos, mayúsculas y puntuación', () {
-    expect(
-      normalizeForMatching('  Canción   Ñandú!!! '),
-      'cancion nandu',
-    );
+    expect(normalizeForMatching('  Canción   Ñandú!!! '), 'cancion nandu');
     expect(normalizeForMatching('AC/DC · Live'), 'ac dc live');
   });
 
@@ -15,10 +12,7 @@ void main() {
       title: 'Canción Ñandú (Live)',
       artist: 'AC/DC',
     );
-    final variant = trackMatchKey(
-      title: 'cancion nandu live',
-      artist: 'ac dc',
-    );
+    final variant = trackMatchKey(title: 'cancion nandu live', artist: 'ac dc');
 
     expect(original, variant);
   });

@@ -9,6 +9,7 @@ import '../../../data/database/app_database.dart';
 import '../../../data/database/database_provider.dart';
 import '../../../data/database/mappers.dart';
 import '../domain/audio_scan.dart';
+import '../domain/library_folder.dart';
 import '../domain/local_ids.dart';
 
 final libraryRepositoryProvider = Provider<LibraryRepository>((ref) {
@@ -71,13 +72,15 @@ class LibraryRepository {
     return _buildDuplicateGroups(await _duplicateRows().get());
   }
 
-  /// Reemplaza el registro local con el resultado de un escaneo. Las entradas
-  /// que ya no aparecen en MediaStore se eliminan solo si el archivo tampoco
-  /// existe en disco, para no perder archivos propios de la app (por ejemplo,
-  /// descargas todavía no indexadas). Después limpia las canciones huérfanas.
+  /// Reemplaza el registro local con el resultado de un escaneo acotado a
+  /// [folder]. Se quitan de la base los registros que quedaron fuera de la
+  /// carpeta o cuyo archivo ya no existe en disco. Nunca se borran archivos
+  /// físicos. Los archivos propios de la app que todavía no fueron indexados
+  /// se conservan si siguen existiendo dentro de la carpeta.
   Future<LibrarySnapshotResult> replaceLibrarySnapshot(
-    List<ScannedAudioTrack> scanned,
-  ) async {
+    List<ScannedAudioTrack> scanned, {
+    required LibraryFolder folder,
+  }) async {
     final incoming = <String, ScannedAudioTrack>{
       for (final item in scanned) item.path: item,
     };
@@ -87,11 +90,13 @@ class LibraryRepository {
     final fileByPath = {for (final file in existing) file.path: file};
     final trackById = {for (final track in existingTracks) track.id: track};
 
-    final missing = <LocalFileRow>[];
+    final removed = <LocalFileRow>[];
     for (final file in existing) {
       if (incoming.containsKey(file.path)) continue;
-      if (await File(file.path).exists()) continue;
-      missing.add(file);
+      if (folder.containsPath(file.path) && await File(file.path).exists()) {
+        continue;
+      }
+      removed.add(file);
     }
 
     var added = 0;
@@ -152,22 +157,47 @@ class LibraryRepository {
             ),
           );
         }
-        for (final file in missing) {
+        for (final file in removed) {
           batch.delete(_db.localFiles, file);
         }
       });
 
-      await _db.customStatement(
-        'DELETE FROM tracks WHERE '
-        'id NOT IN (SELECT track_id FROM local_files WHERE track_id IS NOT NULL) '
-        'AND id NOT IN (SELECT track_id FROM playlist_tracks)',
-      );
+      await _deleteOrphanTracks();
     });
 
     return LibrarySnapshotResult(
       added: added,
       updated: updated,
-      removed: missing.length,
+      removed: removed.length,
+    );
+  }
+
+  /// Quita de la base los registros que quedaron fuera de [folder]. Se usa al
+  /// cambiar de carpeta para no arrastrar audios de otras ubicaciones (por
+  /// ejemplo, los de WhatsApp). No toca ningún archivo del dispositivo.
+  Future<int> pruneOutsideFolder(LibraryFolder folder) async {
+    final existing = await _db.select(_db.localFiles).get();
+    final outside = existing
+        .where((file) => !folder.containsPath(file.path))
+        .toList();
+    if (outside.isEmpty) return 0;
+
+    await _db.transaction(() async {
+      await _db.batch((batch) {
+        for (final file in outside) {
+          batch.delete(_db.localFiles, file);
+        }
+      });
+      await _deleteOrphanTracks();
+    });
+    return outside.length;
+  }
+
+  Future<void> _deleteOrphanTracks() async {
+    await _db.customStatement(
+      'DELETE FROM tracks WHERE '
+      'id NOT IN (SELECT track_id FROM local_files WHERE track_id IS NOT NULL) '
+      'AND id NOT IN (SELECT track_id FROM playlist_tracks)',
     );
   }
 
@@ -206,9 +236,8 @@ class LibraryRepository {
       if (entry.value.length < 2) continue;
       final files = entry.value
         ..sort(
-          (a, b) => a.fileName.toLowerCase().compareTo(
-            b.fileName.toLowerCase(),
-          ),
+          (a, b) =>
+              a.fileName.toLowerCase().compareTo(b.fileName.toLowerCase()),
         );
       groups.add(
         DuplicateGroup(

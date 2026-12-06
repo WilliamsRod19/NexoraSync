@@ -5,8 +5,9 @@ import 'package:audio_metadata_reader/audio_metadata_reader.dart';
 
 import '../domain/audio_scan.dart';
 
-typedef AudioMetadataBatchReader =
-    Future<Map<String, AudioTagData>> Function(List<AudioFileCandidate> files);
+typedef AudioMetadataBatchReader = Future<Map<String, AudioTagData>> Function(
+  List<AudioFileCandidate> files,
+);
 
 /// Lee las etiquetas en un isolate para no bloquear la interfaz. Devuelve un
 /// mapa por ruta; los archivos ilegibles simplemente se omiten y el escáner

@@ -2,17 +2,21 @@ import 'dart:io';
 
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nexorasync/core/domain/track.dart';
 import 'package:nexorasync/data/database/app_database.dart';
 import 'package:nexorasync/features/library/data/audio_file_source.dart';
 import 'package:nexorasync/features/library/data/audio_permission.dart';
+import 'package:nexorasync/features/library/data/library_folder_repository.dart';
 import 'package:nexorasync/features/library/data/library_repository.dart';
 import 'package:nexorasync/features/library/data/library_scanner.dart';
 import 'package:nexorasync/features/library/domain/audio_scan.dart';
+import 'package:nexorasync/features/library/domain/library_folder.dart';
 import 'package:nexorasync/features/library/domain/library_scan_exception.dart';
 
 void main() {
   late AppDatabase database;
   late LibraryRepository repository;
+  late LibraryFolderRepository folderRepository;
   late Directory tempDir;
   late _FakeAudioFileSource source;
   late _FakePermissionGate permissionGate;
@@ -20,7 +24,9 @@ void main() {
   setUp(() async {
     database = AppDatabase.forTesting(NativeDatabase.memory());
     repository = LibraryRepository(database);
+    folderRepository = LibraryFolderRepository(database);
     tempDir = await Directory.systemTemp.createTemp('nexorasync_scan_');
+    await folderRepository.save(_folderAt(tempDir.path));
     source = _FakeAudioFileSource();
     permissionGate = _FakePermissionGate(AudioPermissionOutcome.granted);
   });
@@ -37,6 +43,7 @@ void main() {
     return LibraryScanner(
       source: source,
       repository: repository,
+      folderRepository: folderRepository,
       permissionGate: permission ?? permissionGate,
       batchSize: 2,
       metadataReader: (files) async => {
@@ -154,9 +161,7 @@ void main() {
   test('informa cuando el permiso quedó bloqueado', () async {
     final scanner = buildScanner(
       {},
-      permission: _FakePermissionGate(
-        AudioPermissionOutcome.permanentlyDenied,
-      ),
+      permission: _FakePermissionGate(AudioPermissionOutcome.permanentlyDenied),
     );
 
     await expectLater(
@@ -189,10 +194,7 @@ void main() {
     await File(secondPath).delete();
     source.files = [candidate(firstPath, title: 'Título nuevo')];
     final result = await buildScanner({
-      firstPath: const AudioTagData(
-        title: 'Título nuevo',
-        artist: 'Artista',
-      ),
+      firstPath: const AudioTagData(title: 'Título nuevo', artist: 'Artista'),
     }).scan();
 
     expect(result.scanned, 1);
@@ -236,20 +238,95 @@ void main() {
     expect(await repository.fetchLocalTracks(), hasLength(1));
   });
 
+  test('sin carpeta elegida no escanea', () async {
+    await folderRepository.clear();
+    source.files = [candidate('${tempDir.path}/song.mp3')];
+    final scanner = buildScanner({});
+
+    await expectLater(
+      scanner.scan(),
+      throwsA(isA<LibraryFolderNotSelectedException>()),
+    );
+
+    expect(source.calls, 0);
+    expect(await repository.fetchLocalTracks(), isEmpty);
+  });
+
+  test('quita registros que quedaron fuera de la carpeta', () async {
+    final outsideDir = await Directory.systemTemp.createTemp(
+      'nexorasync_outside_',
+    );
+    final outsidePath = '${outsideDir.path}/whatsapp.ogg';
+    await File(outsidePath).writeAsString('audio');
+
+    await repository.registerLocalFile(
+      id: 'outside',
+      track: const Track(
+        id: 'outside-track',
+        title: 'Audio de WhatsApp',
+        artist: 'WhatsApp',
+        album: 'WhatsApp',
+        duration: Duration(seconds: 2),
+      ),
+      path: outsidePath,
+      fileName: 'whatsapp.ogg',
+      sizeBytes: 5,
+    );
+
+    source.files = [];
+    final result = await buildScanner({}).scan();
+
+    expect(result.removed, 1);
+    expect(await repository.fetchLocalTracks(), isEmpty);
+    expect(await database.select(database.tracks).get(), isEmpty);
+
+    await outsideDir.delete(recursive: true);
+  });
+
+  test('cambiar de carpeta limpia registros de otras ubicaciones', () async {
+    final insidePath = '${tempDir.path}/dentro.mp3';
+    source.files = [candidate(insidePath)];
+    await buildScanner({
+      insidePath: const AudioTagData(title: 'Dentro', artist: 'Artista'),
+    }).scan();
+
+    final outsideDir = await Directory.systemTemp.createTemp(
+      'nexorasync_outside_',
+    );
+    final outsidePath = '${outsideDir.path}/fuera.mp3';
+    await File(outsidePath).writeAsString('audio');
+    await repository.registerLocalFile(
+      id: 'outside',
+      track: const Track(
+        id: 'outside-track',
+        title: 'Fuera',
+        artist: 'Otro artista',
+        album: 'Otro álbum',
+        duration: Duration(seconds: 3),
+      ),
+      path: outsidePath,
+      fileName: 'fuera.mp3',
+      sizeBytes: 5,
+    );
+
+    final newDir = await Directory.systemTemp.createTemp('nexorasync_new_');
+    final removed = await repository.pruneOutsideFolder(_folderAt(newDir.path));
+
+    expect(removed, 2);
+    expect(await repository.fetchLocalTracks(), isEmpty);
+
+    await outsideDir.delete(recursive: true);
+    await newDir.delete(recursive: true);
+  });
+
   test('identifica duplicados por título y artista normalizados', () async {
     final firstPath = '${tempDir.path}/cancion.mp3';
     final secondPath = '${tempDir.path}/cancion-copia.mp3';
     source.files = [candidate(firstPath), candidate(secondPath)];
 
     final result = await buildScanner({
-      firstPath: const AudioTagData(
-        title: 'Canción Ñandú',
-        artist: 'AC/DC',
-      ),
-      secondPath: const AudioTagData(
-        title: 'cancion nandu',
-        artist: 'ac dc',
-      ),
+      firstPath: const AudioTagData(title: 'Canción Ñandú', artist: 'AC/DC'),
+      secondPath: const AudioTagData(title: 'cancion nandu', artist: 'ac dc'),
     }).scan();
 
     final groups = await repository.findDuplicateGroups();
@@ -262,10 +339,12 @@ void main() {
 class _FakeAudioFileSource implements AudioFileSource {
   List<AudioFileCandidate> files = const [];
   int calls = 0;
+  LibraryFolder? lastFolder;
 
   @override
-  Future<List<AudioFileCandidate>> listAudioFiles() async {
+  Future<List<AudioFileCandidate>> listAudioFiles(LibraryFolder folder) async {
     calls++;
+    lastFolder = folder;
     return files;
   }
 }
@@ -277,4 +356,14 @@ class _FakePermissionGate implements AudioPermissionGate {
 
   @override
   Future<AudioPermissionOutcome> request() async => outcome;
+}
+
+LibraryFolder _folderAt(String path) {
+  return LibraryFolder(
+    volume: 'external_primary',
+    relativePath: 'Music/NexoraSync/',
+    treeUri: 'content://nexorasync/tree',
+    displayName: 'NexoraSync',
+    path: path,
+  );
 }

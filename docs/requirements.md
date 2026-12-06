@@ -119,10 +119,12 @@ La aplicación será de uso personal, sin necesidad de crear cuentas ni iniciar 
 
 ### Part 5 — Biblioteca musical
 - Implementar los permisos de almacenamiento.
-- Escanear los archivos musicales.
+- Elegir una carpeta de la biblioteca con el selector del sistema.
+- Escanear solamente los archivos musicales de esa carpeta.
 - Leer sus metadatos.
 - Registrar las canciones encontradas.
 - Identificar duplicados.
+- Quitar de la base (nunca del dispositivo) los registros que queden fuera de la carpeta o cuyos archivos ya no existan.
 
 ### Part 6 — Motor de sincronización
 - Implementar la comparación de canciones.
@@ -136,7 +138,7 @@ La aplicación será de uso personal, sin necesidad de crear cuentas ni iniciar 
 - Implementar la cola de descargas.
 - Mostrar el progreso.
 - Gestionar errores y reintentos.
-- Guardar los archivos localmente.
+- Guardar los archivos en la misma carpeta elegida para la biblioteca.
 - Actualizar la biblioteca.
 
 ### Part 8 — Finalización y pruebas
