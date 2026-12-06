@@ -1,5 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nexorasync/data/database/app_database.dart';
+import 'package:nexorasync/features/library/data/library_scanner.dart';
+import 'package:nexorasync/features/library/domain/audio_scan.dart';
+import 'package:nexorasync/features/library/presentation/providers/library_scan_provider.dart';
 
 import 'helpers/test_app.dart';
 
@@ -32,4 +35,46 @@ void main() {
     expect(find.text('Biblioteca local'), findsOneWidget);
     expect(find.text('Buscar por título, artista o álbum'), findsOneWidget);
   });
+
+  testWidgets('el reescaneo muestra el resumen del escaneo', (tester) async {
+    final scanner = _FakeLibraryScanner(
+      LibraryScanResult(
+        scanned: 3,
+        added: 2,
+        updated: 1,
+        removed: 0,
+        duplicateGroups: 0,
+        scannedAt: DateTime(2026, 1, 1),
+      ),
+    );
+    await pumpTestApp(
+      tester,
+      database,
+      overrides: [libraryScannerProvider.overrideWithValue(scanner)],
+    );
+
+    await tester.tap(find.text('Biblioteca'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Reescanear'));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('3 canciones escaneadas · 2 nuevas · 1 actualizada'),
+      findsOneWidget,
+    );
+  });
+}
+
+class _FakeLibraryScanner implements LibraryScannerContract {
+  _FakeLibraryScanner(this.result);
+
+  final LibraryScanResult result;
+
+  @override
+  Future<LibraryScanResult> scan({
+    void Function(int processed, int total)? onProgress,
+  }) async {
+    onProgress?.call(3, 3);
+    return result;
+  }
 }

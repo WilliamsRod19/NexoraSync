@@ -31,7 +31,7 @@ export PATH="$JAVA_HOME/bin:$HOME/development/flutter/bin:$ANDROID_HOME/cmdline-
 - `android/app/build.gradle.kts` usa `compileSdk = 37` a propósito: `flutter_local_notifications` y `permission_handler_android` lo exigen. No volver a `flutter.compileSdkVersion` (36).
 - `sqlite3_flutter_libs` está EOL y no hace nada desde `0.6.0`; `sqlite3` 3.x ya incluye las librerías nativas. No lo vuelvas a agregar.
 - `minSdk = 26` y desugaring habilitado (requisito de `flutter_local_notifications`).
-- `workmanager_android` todavía aplica KGP y emite un warning; hoy no bloquea el build.
+- `android/gradle.properties` usa `android.builtInKotlin=true`: todos los plugins compilan con Built-in Kotlin de AGP 9. El warning de KGP de `workmanager_android` **sigue apareciendo** porque Flutter lo detecta de forma estática leyendo el `apply plugin: 'kotlin-android'` del plugin (issue #747), aunque con el flag en `true` ese `apply` no se ejecuta. No bloquea el build; revertir el flag no quita el warning y sí vuelve a usar KGP en runtime.
 - API key de YouTube: `--dart-define=YOUTUBE_API_KEY=...`. Nunca commitearla.
 
 ## Estado de implementación
@@ -39,6 +39,7 @@ export PATH="$JAVA_HOME/bin:$HOME/development/flutter/bin:$ANDROID_HOME/cmdline-
 - Parte 2 (UI y navegación): completa.
 - Parte 3 (base de datos local con Drift): completa. Playlists, catálogo de canciones, archivos locales e historial persisten en SQLite.
 - Parte 4 (gestión de playlists + YouTube): completa. Importación por URL con YouTube Data API v3, guardado de canciones y actualización de playlists. Spotify se detecta pero todavía no se importa. Sin descargas reales.
+- Parte 5 (biblioteca musical): completa. Escaneo real vía MediaStore, permisos de audio, lectura de etiquetas con `audio_metadata_reader`, registro en Drift, limpieza de archivos inexistentes e identificación de duplicados.
 - Los datos de demostración de `lib/data/mock/mock_data.dart` se siembran en la base solo en debug (`seedDemoDataIfEmpty`) cuando está vacía. Sus URLs son ficticias: actualizarlas contra YouTube devuelve "No se encontró la playlist".
 
 ## Estructura
@@ -49,6 +50,9 @@ export PATH="$JAVA_HOME/bin:$HOME/development/flutter/bin:$ANDROID_HOME/cmdline-
 - `lib/data/mock/`: datos de demostración.
 - `lib/features/<feature>/{data,domain,presentation}/` para `playlists`, `library`, `sync`, `downloads`, `history` y `settings`.
 - `lib/features/playlists/data/youtube/`: cliente de YouTube (`YouTubeApiClient`) y modelos de importación.
+- `lib/features/library/data/`: `library_scanner.dart` (orquesta permiso + escaneo + persistencia), `audio_file_source.dart` (MediaStore por MethodChannel), `audio_metadata.dart` (etiquetas en isolate), `audio_permission.dart` y `library_repository.dart`.
+- `lib/features/library/domain/`: modelos del escaneo (`audio_scan.dart`), excepción de permisos/escaneo e IDs estables derivados de la ruta (`local_ids.dart`).
+- `lib/core/utils/track_matching.dart`: normalización de título/artista para duplicados y comparaciones.
 - `lib/features/shell/presentation/home_shell.dart`: `NavigationBar` + `IndexedStack` con las cuatro tabs.
 
 ## Base de datos
@@ -66,6 +70,15 @@ export PATH="$JAVA_HOME/bin:$HOME/development/flutter/bin:$ANDROID_HOME/cmdline-
 - Errores de API key, cuota, red y playlist inexistente se traducen a mensajes en español (`PlaylistImportException`).
 - Spotify se detecta pero se rechaza con un mensaje: sin backend no se puede usar su API.
 - En tests, sobrescribir `youtubePlaylistSourceProvider` con un fake (ver `test/features/playlists/add_playlist_test.dart`).
+
+## Biblioteca local
+- Permisos: `READ_MEDIA_AUDIO` (Android 13+) y `READ_EXTERNAL_STORAGE` con `maxSdkVersion=32`. Se piden con `Permission.audio` y `Permission.storage`; si el usuario bloquea el permiso, la UI ofrece abrir los ajustes.
+- El listado de archivos lo hace `MainActivity.kt` con un `MethodChannel` (`nexorasync/audio_library`) que consulta MediaStore en un hilo aparte. Devuelve ruta, nombre, título/artista/álbum/duración de MediaStore y tamaño.
+- Las etiquetas del archivo se leen con `audio_metadata_reader` dentro de `Isolate.run` por lotes de 80; si fallan, se usan los datos de MediaStore y el nombre del archivo como respaldo.
+- `LibraryRepository.replaceLibrarySnapshot` hace upsert de canciones y `local_files` por ruta. Solo elimina archivos que ya no existen en disco (así no borra archivos propios todavía no indexados) y limpia canciones huérfanas.
+- Los IDs de biblioteca se derivan de la ruta con SHA-256 (`local_ids.dart`), por lo que sobreviven entre escaneos.
+- Duplicados: grupos con mismo título y artista normalizados (`track_matching.dart`). La UI los muestra como "Posibles duplicados" con los archivos de cada grupo.
+- Tests: `test/features/library/` cubre permisos, metadatos, respaldo, actualización, eliminación, archivos no indexados y duplicados. Para el widget test, sobrescribir `libraryScannerProvider`.
 
 ## Navegación y tema
 - Tabs: Playlists, Biblioteca, Sincronizar y Descargas. Historial y Ajustes se abren desde el AppBar.
